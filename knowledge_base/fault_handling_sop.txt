@@ -1,0 +1,213 @@
+网络故障处理SOP（标准操作流程）
+
+一、故障分级与响应
+
+1. P0 - 核心故障（30分钟内响应）
+   - 全网中断
+   - 核心交换机宕机
+   - 出口链路全部中断
+   - 数据库服务器不可达
+   - 处理流程：立即通知运维主管 → 启动应急预案 → 5分钟内开始排查
+
+2. P1 - 严重故障（1小时内响应）
+   - 单台核心/汇聚设备故障
+   - 单条出口链路中断
+   - 大面积VLAN不通
+   - 处理流程：通知运维团队 → 15分钟内开始排查
+
+3. P2 - 一般故障（4小时内响应）
+   - 单台接入交换机故障
+   - 少量终端无法上网
+   - 非关键服务中断
+   - 处理流程：工单分配 → 4小时内处理
+
+4. P3 - 轻微故障（24小时内响应）
+   - 单台终端问题
+   - 网速慢
+   - 间歇性丢包
+   - 处理流程：工单分配 → 24小时内处理
+
+二、常见故障排查流程
+
+1. OSPF邻居起不来
+
+   步骤1：检查物理层
+   - show ip interface brief  确认接口状态为up/up
+   - 如果接口down：检查物理链路、模块、对端设备
+   - 如果接口administratively down：执行no shutdown
+
+   步骤2：检查OSPF配置
+   - show ip ospf interface  确认接口启用了OSPF
+   - 确认两端属于同一Area
+   - 确认network宣告覆盖了接口IP
+   - 检查被动接口配置：show ip ospf interface passive
+
+   步骤3：检查Hello/Dead时间
+   - show ip ospf interface  查看Hello/Dead时间
+   - 两端必须一致（默认Hello=10s, Dead=40s）
+   - 如果不一致：修改为相同值
+     interface Gi0/1
+     ip ospf hello-interval 10
+     ip ospf dead-interval 40
+
+   步骤4：检查认证
+   - show ip ospf interface  查看认证类型
+   - 两端认证类型和密钥必须一致
+   - 如果认证失败：debug ip ospf adj 查看详细信息
+   - 修复认证：
+     interface Gi0/1
+     ip ospf authentication message-digest
+     ip ospf message-digest-key 1 md5 <密钥>
+
+   步骤5：检查MTU
+   - ping 10.0.0.2 size 1500 df-bit  测试MTU
+   - 如果大包不通：调整OSPF MTU忽略
+     interface Gi0/1
+     ip ospf mtu-ignore
+
+   步骤6：检查Router-ID冲突
+   - show ip ospf  查看Router-ID
+   - 网络中Router-ID必须唯一
+   - 如果冲突：修改Router-ID
+     router ospf 1
+     router-id x.x.x.x
+     clear ip ospf process
+
+2. BGP邻居起不来
+
+   步骤1：检查TCP连通性
+   - ping <邻居IP>  测试基本连通
+   - telnet <邻居IP> 179  测试BGP端口
+   - 如果不通：检查路由、ACL、防火墙
+
+   步骤2：检查BGP配置
+   - show ip bgp summary  查看邻居状态
+   - 状态含义：
+     Idle：初始状态，未开始连接
+     Connect：正在建立TCP连接
+     Active：尝试主动连接
+     OpenSent：已发送Open消息
+     OpenConfirm：等待Keepalive
+     Established：邻居已建立
+   - 如果卡在Idle/Active：检查neighbor配置、AS号、路由可达性
+
+   步骤3：检查AS号
+   - 确认local-as和remote-as配置正确
+   - EBGP：neighbor x.x.x.x remote-as <对端AS>
+   - IBGP：neighbor x.x.x.x remote-as <本AS>
+
+   步骤4：检查EBGP多跳
+   - EBGP默认TTL=1，直连才能建邻居
+   - 非直连EBGP需要配置：
+     neighbor x.x.x.x ebgp-multihop 2
+
+   步骤5：检查更新源
+   - IBGP建议使用Loopback接口建邻居：
+     neighbor x.x.x.x update-source Loopback0
+
+3. 接口频繁Up/Down
+
+   步骤1：查看接口日志
+   - show logging | include GigabitEthernet0/1
+   - show interface GigabitEthernet0/1  查看错误计数
+
+   步骤2：检查物理层
+   - 更换网线/光纤
+   - 更换光模块
+   - 检查接口双工/速率协商
+     interface Gi0/1
+     speed 1000
+     duplex full
+
+   步骤3：检查STP
+   - show spanning-tree interface Gi0/1
+   - 如果端口被STP阻塞：检查拓扑、优先级
+   - 启用PortFast加速收敛：
+     interface Gi0/1
+     spanning-tree portfast
+
+   步骤4：检查链路聚合
+   - show etherchannel summary
+   - 如果LACP协商失败：检查两端配置一致性
+
+4. 网络环路
+
+   步骤1：确认环路
+   - show spanning-tree  查看STP状态
+   - 观察CPU使用率：show processes cpu
+   - 观察接口流量：show interface Gi0/1 | include rate
+   - 如果CPU极高+流量异常：疑似环路
+
+   步骤2：紧急处理
+   - 找到流量最大的接口：show interface | include rate|Gigabit
+   - 立即关闭该接口：interface Gi0/1 / shutdown
+   - 确认环路消除
+
+   步骤3：根因分析
+   - 检查STP是否正常：show spanning-tree
+   - 检查是否有新设备接入
+   - 检查Trunk配置：show interface trunk
+   - 检查VLAN是否穿越了不该穿越的链路
+
+   步骤4：预防措施
+   - 启用BPDU Guard：spanning-tree portfast bpduguard default
+   - 启用Root Guard：spanning-tree guard root
+   - 启用Loop Guard：spanning-tree loopguard default
+
+5. CPU使用率过高
+
+   步骤1：确认CPU占用
+   - show processes cpu sorted
+   - 找出占用CPU最高的进程
+
+   步骤2：常见原因及处理
+   - IP Input进程高：大量转发流量
+     检查是否有环路、广播风暴
+     启用CEF：ip cef
+   - OSPF进程高：路由震荡
+     show ip ospf neighbor 检查邻居稳定性
+     show ip ospf database 检查LSA数量
+   - BGP进程高：路由更新频繁
+     show ip bgp summary 检查邻居状态
+     配置路由聚合减少路由条目
+   - SNMP进程高：被过度轮询
+     调整SNMP采集间隔
+
+三、变更操作流程
+
+1. 变更前
+   - 填写变更申请单（含变更内容、影响范围、回退方案）
+   - 获得审批
+   - 备份当前配置：show running-config > backup_YYYYMMDD.cfg
+   - 准备回退方案
+
+2. 变更中
+   - 在维护窗口执行
+   - 逐步执行，每步验证
+   - 记录操作命令和结果
+
+3. 变更后
+   - 验证功能正常
+   - 观察设备状态30分钟
+   - 更新文档
+   - 关闭变更工单
+
+四、应急预案
+
+1. 核心交换机宕机
+   - 确认备机是否接管（HSRP/VRRP）
+   - 如果未接管：手动切换
+   - 排查宕机原因：show version、show logging
+   - 必要时联系Cisco TAC
+
+2. 出口中断
+   - 确认是单线还是双线中断
+   - 单线中断：BGP自动切换备用线路
+   - 双线中断：启动4G应急链路
+   - 联系ISP确认故障
+
+3. 全网断网
+   - 检查核心交换机状态
+   - 检查出口路由器状态
+   - 检查是否有环路
+   - 逐段排查：出口→核心→汇聚→接入

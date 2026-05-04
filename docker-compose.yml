@@ -1,0 +1,107 @@
+version: "3.8"
+
+services:
+  python-backend:
+    build:
+      context: ./backend/python
+      dockerfile: Dockerfile
+    container_name: networkops-python
+    ports:
+      - "8000:8000"
+    volumes:
+      - knowledge_base:/app/knowledge_base:ro
+      - app_data:/app/data
+      - chroma_data:/app/chroma_db
+      - app_logs:/app/logs
+    env_file:
+      - ./backend/python/.env
+    environment:
+      - GO_SERVICE_URL=http://go-collector:8081
+    depends_on:
+      go-collector:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 512M
+    networks:
+      - networkops-net
+
+  go-collector:
+    build:
+      context: ./backend/go
+      dockerfile: Dockerfile
+    container_name: networkops-go
+    ports:
+      - "8081:8081"
+    volumes:
+      - log_data:/app/data/logs
+      - ./configs:/app/configs:ro
+    environment:
+      - GO_CONFIG_PATH=/app/configs/config.json
+      - COLLECTOR_LOG_PATH=/app/data/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8081/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 64M
+    networks:
+      - networkops-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: networkops-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      python-backend:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:80/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+        reservations:
+          memory: 32M
+    networks:
+      - networkops-net
+
+volumes:
+  app_data:
+    driver: local
+  chroma_data:
+    driver: local
+  app_logs:
+    driver: local
+  log_data:
+    driver: local
+  knowledge_base:
+    driver: local
+
+networks:
+  networkops-net:
+    driver: bridge

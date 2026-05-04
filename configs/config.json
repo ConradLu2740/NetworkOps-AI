@@ -1,0 +1,19 @@
+{
+  "server": {
+    "port": 8080,
+    "host": "0.0.0.0"
+  },
+  "collector": {
+    "log_path": "data/logs",
+    "buffer_size": 1000,
+    "flush_interval": 5
+  },
+  "log": {
+    "level": "info",
+    "format": "json"
+  },
+  "ai_service": {
+    "python_service_url": "http://localhost:8000",
+    "timeout": 30
+  }
+}

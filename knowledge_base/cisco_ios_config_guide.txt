@@ -1,0 +1,172 @@
+Cisco IOS 设备配置手册
+
+一、基础配置
+
+1. 设备初始化
+   - 设置主机名：hostname Router-BJ-01
+   - 设置域名：ip domain-name company.local
+   - 设置管理IP：interface Vlan1 / ip address 10.0.0.1 255.255.255.0
+   - 设置默认网关：ip default-gateway 10.0.0.254
+   - 设置DNS：ip name-server 8.8.8.8
+   - 设置时区：clock timezone CST 8
+   - 设置NTP：ntp server 10.0.0.100
+
+2. 用户与权限
+   - 创建用户：username admin privilege 15 secret <YOUR_ADMIN_PASSWORD>
+   - 启用AAA：aaa new-model
+   - 配置SSH：
+     crypto key generate rsa modulus 2048
+     ip ssh version 2
+     line vty 0 4
+     transport input ssh
+     login local
+   - 禁用Telnet：no transport input telnet
+
+3. 接口配置
+   - 进入接口：interface GigabitEthernet0/1
+   - 配置IP：ip address 192.168.1.1 255.255.255.0
+   - 启用接口：no shutdown
+   - 配置描述：description To-Switch-BJ-02-Gi0/1
+   - 查看接口状态：show ip interface brief
+
+二、OSPF配置
+
+1. 基本OSPF配置
+   - 启用OSPF进程：router ospf 1
+   - 设置Router-ID：router-id 1.1.1.1
+   - 宣告网络：
+     network 10.0.0.0 0.0.0.255 area 0
+     network 192.168.1.0 0.0.0.255 area 0
+     network 172.16.0.0 0.0.15.255 area 1
+   - 被动接口（连接终端的接口不发送OSPF报文）：
+     passive-interface GigabitEthernet0/2
+     passive-interface Vlan10
+
+2. OSPF高级配置
+   - 修改接口开销：ip ospf cost 10
+   - 修改Hello时间（默认10秒）：ip ospf hello-interval 5
+   - 修改Dead时间（默认40秒）：ip ospf dead-interval 20
+   - 配置OSPF认证（明文）：
+     ip ospf authentication
+     ip ospf authentication-key cisco123
+   - 配置OSPF认证（MD5）：
+     ip ospf authentication message-digest
+     ip ospf message-digest-key 1 md5 cisco123
+   - 配置Stub区域：area 1 stub
+   - 配置NSSA区域：area 1 nssa
+
+3. OSPF排障命令
+   - show ip ospf neighbor        查看邻居状态
+   - show ip ospf interface       查看接口OSPF信息
+   - show ip ospf database        查看LSDB
+   - show ip ospf route           查看OSPF路由
+   - debug ip ospf adj            调试邻接关系
+   - debug ip ospf events         调试OSPF事件
+
+三、BGP配置
+
+1. 基本BGP配置
+   - 启用BGP：router bgp 65001
+   - 设置Router-ID：bgp router-id 1.1.1.1
+   - 配置IBGP邻居：neighbor 10.0.0.2 remote-as 65001
+   - 配置EBGP邻居：neighbor 192.168.1.2 remote-as 65002
+   - 添加邻居描述：neighbor 10.0.0.2 description IBGP-Router-BJ-02
+   - 宣告网络：network 10.0.0.0 mask 255.255.255.0
+   - 配置下一跳自我（IBGP）：neighbor 10.0.0.2 next-hop-self
+
+2. BGP策略配置
+   - 配置Prefix-List：
+     ip prefix-list ALLOW-10 permit 10.0.0.0/8 le 24
+     ip prefix-list ALLOW-10 deny 0.0.0.0/0 le 32
+   - 配置Route-Map：
+     route-map FILTER-IN permit 10
+     match ip address prefix-list ALLOW-10
+     set local-preference 200
+   - 应用策略：neighbor 192.168.1.2 route-map FILTER-IN in
+
+3. BGP排障命令
+   - show ip bgp summary          查看邻居摘要
+   - show ip bgp neighbors        查看邻居详情
+   - show ip bgp                  查看BGP路由表
+   - show ip bgp regexp _65002_   查看特定AS路由
+   - debug ip bgp updates         调试路由更新
+
+四、VLAN与交换配置
+
+1. VLAN配置
+   - 创建VLAN：vlan 100
+   - 命名VLAN：name Sales
+   - 批量创建：vlan 100-110,200
+   - 删除VLAN：no vlan 100
+   - 查看VLAN：show vlan brief
+
+2. Access接口配置
+   - 进入接口：interface GigabitEthernet0/1
+   - 设置为Access模式：switchport mode access
+   - 分配VLAN：switchport access vlan 100
+   - 启用PortFast（连接终端）：spanning-tree portfast
+
+3. Trunk接口配置
+   - 设置为Trunk模式：switchport mode trunk
+   - 允许VLAN：switchport trunk allowed vlan 100,200,300
+   - Native VLAN：switchport trunk native vlan 999
+   - 封装协议（需支持ISL的设备）：switchport trunk encapsulation dot1q
+
+4. STP配置
+   - 设置根桥：spanning-tree vlan 100 root primary
+   - 设置备根桥：spanning-tree vlan 100 root secondary
+   - 修改优先级：spanning-tree vlan 100 priority 4096
+   - 启用RSTP：spanning-tree mode rapid-pvst
+
+五、ACL配置
+
+1. 标准ACL
+   - 创建ACL：access-list 10 permit 10.0.0.0 0.0.0.255
+   - 应用到接口：ip access-group 10 in
+
+2. 扩展ACL
+   - 创建ACL：access-list 100 permit tcp 10.0.0.0 0.0.0.255 any eq 80
+   - 允许ICMP：access-list 100 permit icmp any any
+   - 拒绝其他：access-list 100 deny ip any any
+   - 应用到接口：ip access-group 100 in
+
+3. 命名ACL
+   - ip access-list extended FILTER-WEB
+   - permit tcp 10.0.0.0 0.0.0.255 any eq 443
+   - permit tcp 10.0.0.0 0.0.0.255 any eq 80
+   - deny ip any any log
+
+六、NAT配置
+
+1. 静态NAT（一对一）
+   - ip nat inside source static 10.0.0.10 202.100.1.10
+   - 内外接口标记：ip nat inside / ip nat outside
+
+2. 动态NAT（地址池）
+   - ip nat pool PUBLIC 202.100.1.10 202.100.1.20 netmask 255.255.255.0
+   - access-list 1 permit 10.0.0.0 0.0.0.255
+   - ip nat inside source list 1 pool PUBLIC
+
+3. PAT（端口地址转换）
+   - ip nat inside source list 1 interface GigabitEthernet0/0 overload
+
+七、设备监控与日志
+
+1. SNMP配置
+   - snmp-server community <YOUR_SNMP_RO_COMMUNITY> RO
+snmp-server community <YOUR_SNMP_RW_COMMUNITY> RW
+snmp-server host 10.0.0.100 version 2c <YOUR_SNMP_COMMUNITY>
+
+2. Syslog配置
+   - logging host 10.0.0.100
+   - logging trap informational
+   - logging source-interface Vlan1
+   - service timestamps log datetime msec
+
+3. NetFlow配置
+   - interface GigabitEthernet0/0
+   - ip flow ingress
+   - ip flow egress
+   - ip flow-export source Vlan1
+   - ip flow-export version 9
+   - ip flow-export destination 10.0.0.100 2055

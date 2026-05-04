@@ -1,0 +1,298 @@
+5G核心网架构与运维知识库
+
+一、5G网络架构概述
+
+1. SA（独立组网）架构
+   - 5G核心网（5GC）完全独立于4G EPC
+   - 网元基于服务化架构（SBA），采用微服务设计
+   - 支持网络切片、边缘计算（MEC）等5G原生特性
+   - 终端直接连接5GC，无需4G锚点
+
+2. NSA（非独立组网）架构
+   - 依赖4G EPC作为控制面，5G NR作为用户面
+   - Option 3/3a/3x：EN-DC（E-UTRA NR Dual Connectivity）
+   - 4G基站（eNB）作为主节点，5G基站（gNB）作为辅节点
+   - 核心网仍为EPC，需升级支持EN-DC
+
+3. 5G核心网网元功能
+
+   AMF（接入和移动性管理功能）
+   - 注册管理：处理UE注册、注销、去注册
+   - 连接管理：建立/释放N1/N2信令连接
+   - 移动性管理：切换、寻呼、TAU管理
+   - 安全管理：与AUSF配合进行认证
+   - 接口：N1(UE)、N2(gNB)、N11(SMF)、N12(AUSF)、N8(UDM)
+
+   SMF（会话管理功能）
+   - 会话管理：PDU会话建立/修改/释放
+   - UPF选择：根据策略选择合适的UPF
+   - IP地址分配：为UE分配IP地址
+   - QoS控制：下发QoS策略到UPF
+   - 接口：N4(UPF)、N7(PCF)、N10(UDM)、N11(AMF)
+
+   UPF（用户面功能）
+   - 数据包转发：在RAN和DN之间转发数据
+   - QoS执行：执行QoS策略，流量整形
+   - 流量检测：检测应用流量，支持计费
+   - 下行数据缓存：UE空闲时缓存下行数据
+   - 接口：N3(gNB)、N4(SMF)、N6(DN)、N9(UPF间)
+
+   AUSF（认证服务功能）
+   - 认证服务：执行5G-AKA和EAP-AKA'认证
+   - 安全锚功能：生成安全密钥
+   - 接口：N12(AMF)、N13(UDM)
+
+   UDM（统一数据管理）
+   - 签约数据管理：存储用户签约信息
+   - 认证向量生成：生成认证向量
+   - 服务网元注册：记录服务用户的网元
+   - 接口：N8(AMF)、N10(SMF)、N12(AUSF)、N13(AUSF)
+
+   PCF（策略控制功能）
+   - 策略决策：制定QoS、计费、接入控制策略
+   - 会话策略：为PDU会话提供策略规则
+   - 接入和移动性策略：为AMF提供接入控制策略
+   - 接口：N5(AF)、N7(SMF)、N15(AMF)
+
+   NRF（网络仓库功能）
+   - 服务发现：网元间相互发现
+   - 服务注册：网元注册自己的服务
+   - 接口：Nnrf(所有NF)
+
+   NSSF（网络切片选择功能）
+   - 切片选择：为UE选择合适的网络切片
+   - 接口：N22(AMF)
+
+二、5G核心网关键接口
+
+1. N1接口（UE ↔ AMF）
+   - 协议：NAS（Non-Access Stratum）
+   - 功能：注册、认证、会话管理、移动性管理
+   - 消息类型：Registration Request/Accept/Reject、PDU Session Establishment Request/Accept
+
+2. N2接口（gNB ↔ AMF）
+   - 协议：NGAP（Next Generation Application Protocol）
+   - 功能：UE上下文管理、切换、寻呼
+   - 消息类型：Initial UE Message、UE Context Setup Request、Handover Request
+
+3. N3接口（gNB ↔ UPF）
+   - 协议：GTP-U（GPRS Tunnelling Protocol - User Plane）
+   - 功能：用户面数据传输
+   - 隧道标识：TEID（Tunnel Endpoint Identifier）
+
+4. N4接口（SMF ↔ UPF）
+   - 协议：PFCP（Packet Forwarding Control Protocol）
+   - 功能：会话建立/修改/删除、QoS规则下发
+   - 消息类型：Session Establishment Request/Response、Session Modification Request
+
+5. N6接口（UPF ↔ DN）
+   - 协议：IP/Ethernet
+   - 功能：连接数据网络（Internet、企业网络等）
+
+6. N11接口（AMF ↔ SMF）
+   - 协议：Namf、Nsmf服务接口
+   - 功能：会话管理请求转发
+
+三、关键信令流程
+
+1. 5G注册流程
+   步骤1：UE发送Registration Request到gNB
+   步骤2：gNB转发Initial UE Message到AMF（N2）
+   步骤3：AMF向AUSF发起认证请求（N12）
+   步骤4：AUSF向UDM获取认证向量（N13）
+   步骤5：AMF与UE执行5G-AKA认证（N1）
+   步骤6：认证成功，AMF向UDM注册（N8）
+   步骤7：AMF发送Registration Accept到UE（N1）
+
+2. PDU会话建立流程
+   步骤1：UE发送PDU Session Establishment Request（N1）
+   步骤2：AMF选择SMF，转发请求（N11）
+   步骤3：SMF向UDM获取会话签约数据（N10）
+   步骤4：SMF向PCF获取会话策略（N7）
+   步骤5：SMF选择UPF，发送Session Establishment Request（N4）
+   步骤6：UPF分配资源，返回响应（N4）
+   步骤7：SMF通过AMF发送PDU Session Accept到UE（N1）
+
+3. 切换流程（Xn切换）
+   步骤1：源gNB决定切换，发送Handover Request到目标gNB（Xn）
+   步骤2：目标gNB准备资源，返回Handover Request Acknowledge
+   步骤3：源gNB发送Handover Command到UE（N1）
+   步骤4：UE接入目标gNB，发送Handover Confirm
+   步骤5：目标gNB通知AMF路径切换（N2）
+   步骤6：AMF通知SMF更新UPF路径（N11/N4）
+
+四、常见故障排查
+
+1. 注册失败
+   故障现象：UE无法注册到5G网络
+   排查步骤：
+   步骤1：检查gNB状态
+   - 查看gNB是否正常运行
+   - 检查NG接口（N2）是否建立
+   - 命令：show gnb status、show ng-connection
+
+   步骤2：检查AMF状态
+   - 查看AMF是否正常运行
+   - 检查AMF与gNB的NGAP连接
+   - 命令：show amf status、show ngap-connection
+
+   步骤3：检查认证流程
+   - 查看AUSF是否正常响应
+   - 检查认证向量是否正确生成
+   - 命令：show authentication statistics
+
+   步骤4：检查签约数据
+   - 查看UDM中用户签约信息
+   - 检查签约的切片和服务类型
+   - 命令：show subscriber profile <imsi>
+
+   常见原因：
+   - UE不支持网络切片
+   - 签约数据错误
+   - 认证密钥不匹配
+   - AMF过载
+
+2. PDU会话建立失败
+   故障现象：UE无法建立数据连接
+   排查步骤：
+   步骤1：检查SMF状态
+   - 查看SMF是否正常运行
+   - 检查SMF与AMF的N11接口
+   - 命令：show smf status、show n11-connection
+
+   步骤2：检查UPF选择
+   - 查看UPF是否可用
+   - 检查UPF负载情况
+   - 命令：show upf status、show upf load
+
+   步骤3：检查QoS策略
+   - 查看PCF下发的QoS规则
+   - 检查QoS参数是否合理
+   - 命令：show qos policy <session-id>
+
+   步骤4：检查用户面路径
+   - 查看N3接口（gNB-UPF）是否正常
+   - 检查GTP-U隧道是否建立
+   - 命令：show gtp-u tunnel、show n3-path
+
+   常见原因：
+   - UPF资源不足
+   - QoS策略冲突
+   - IP地址池耗尽
+   - N4接口会话建立失败
+
+3. UPF路径异常
+   故障现象：数据传输中断或丢包严重
+   排查步骤：
+   步骤1：检查UPF状态
+   - 查看UPF是否正常运行
+   - 检查UPF资源使用情况
+   - 命令：show upf status、show upf resources
+
+   步骤2：检查N3接口
+   - 查看gNB与UPF之间的连接
+   - 检查GTP-U隧道状态
+   - 命令：show n3-path、show gtp-u statistics
+
+   步骤3：检查N6接口
+   - 查看UPF与数据网络的连接
+   - 检查路由和ACL配置
+   - 命令：show n6-route、show n6-acl
+
+   步骤4：检查会话状态
+   - 查看PDU会话是否正常
+   - 检查会话QoS规则
+   - 命令：show session <session-id>、show session-qos <session-id>
+
+   常见原因：
+   - UPF硬件故障
+   - N3接口链路中断
+   - 路由配置错误
+   - QoS规则过于严格
+
+五、网络切片运维
+
+1. 切片类型
+   - eMBB（增强移动宽带）：大带宽、高速率
+   - URLLC（超可靠低时延通信）：低时延、高可靠
+   - mMTC（海量机器类通信）：大连接、低功耗
+
+2. 切片标识
+   - S-NSSAI：切片/服务类型标识
+   - SST（Slice/Service Type）：切片类型（1-255）
+   - SD（Slice Differentiator）：切片区分符
+
+3. 切片故障排查
+   故障现象：特定切片服务异常
+   排查步骤：
+   步骤1：检查切片配置
+   - 查看NSSF中切片配置
+   - 检查切片资源分配
+   - 命令：show slice config <s-nssai>
+
+   步骤2：检查切片选择
+   - 查看UE请求的切片
+   - 检查AMF切片选择逻辑
+   - 命令：show slice selection <imsi>
+
+   步骤3：检查切片资源
+   - 查看切片专用UPF资源
+   - 检查切片QoS策略
+   - 命令：show slice resources <s-nssai>
+
+   常见原因：
+   - 切片资源不足
+   - 切片配置错误
+   - UE不支持请求的切片
+
+六、MEC（多接入边缘计算）运维
+
+1. MEC架构
+   - MEC主机：位于网络边缘，提供计算资源
+   - MEC平台：提供API和服务框架
+   - MEC应用：运行在MEC主机上的应用
+
+2. MEC与5GC集成
+   - UPF下沉：UPF部署在MEC主机旁
+   - 本地分流：流量在MEC本地处理，不上送核心网
+   - 应用影响：通过AF影响UPF分流策略
+
+3. MEC故障排查
+   故障现象：MEC应用访问异常
+   排查步骤：
+   步骤1：检查MEC主机状态
+   - 查看MEC主机资源使用情况
+   - 检查MEC应用运行状态
+   - 命令：show mec host status、show mec app status
+
+   步骤2：检查本地分流配置
+   - 查看UPF分流规则
+   - 检查AF影响策略
+   - 命令：show upf routing rules、show af influence policy
+
+   步骤3：检查网络连接
+   - 查看MEC主机与UPF的连接
+   - 检查路由配置
+   - 命令：show mec network config
+
+七、性能优化建议
+
+1. AMF优化
+   - 合理配置AMF容量
+   - 优化寻呼策略
+   - 配置AMF负载均衡
+
+2. SMF优化
+   - 优化UPF选择算法
+   - 合理配置会话超时
+   - 配置SMF高可用
+
+3. UPF优化
+   - 优化数据包转发性能
+   - 合理配置QoS规则
+   - 配置UPF负载均衡
+
+4. 网络切片优化
+   - 合理分配切片资源
+   - 优化切片选择策略
+   - 监控切片性能指标

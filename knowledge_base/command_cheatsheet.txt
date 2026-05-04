@@ -1,0 +1,132 @@
+网络运维常用命令速查表
+
+一、通用命令
+
+1. 系统信息
+   - show version                    查看设备版本、内存、运行时间
+   - show clock                      查看系统时间
+   - show running-config             查看当前配置
+   - show startup-config             查看启动配置
+   - show processes cpu              查看CPU使用率
+   - show processes memory           查看内存使用率
+   - show environment                查看温度、风扇、电源
+   - show logging                    查看系统日志
+   - write memory                    保存配置
+
+2. 接口相关
+   - show ip interface brief         查看接口IP和状态
+   - show interface Gi0/1            查看接口详细信息
+   - show interface status           查看接口状态汇总
+   - show interface description      查看接口描述
+   - show interface counters         查看接口流量计数
+   - clear counters Gi0/1            清除接口计数器
+
+3. 路由相关
+   - show ip route                   查看路由表
+   - show ip route ospf              查看OSPF路由
+   - show ip route bgp               查看BGP路由
+   - show ip route connected         查看直连路由
+   - show ip route static            查看静态路由
+   - ping x.x.x.x                   测试连通性
+   - traceroute x.x.x.x             路由追踪
+
+二、OSPF命令
+
+   - show ip ospf neighbor           查看OSPF邻居
+   - show ip ospf neighbor detail    查看邻居详细信息
+   - show ip ospf interface          查看接口OSPF信息
+   - show ip ospf database           查看LSDB
+   - show ip ospf database router    查看Type-1 LSA
+   - show ip ospf database network   查看Type-2 LSA
+   - show ip ospf database summary   查看Type-3 LSA
+   - show ip ospf database external  查看Type-5 LSA
+   - show ip ospf border-routers     查看ABR/ASBR
+   - show ip ospf topology           查看SPF树
+   - debug ip ospf adj               调试邻接建立
+   - debug ip ospf events            调试OSPF事件
+   - debug ip ospf packet            调试OSPF报文
+
+三、BGP命令
+
+   - show ip bgp summary             查看BGP邻居摘要
+   - show ip bgp neighbors           查看邻居详细信息
+   - show ip bgp neighbors x.x.x.x advertised-routes  查看通告的路由
+   - show ip bgp neighbors x.x.x.x received-routes    查看收到的路由
+   - show ip bgp                     查看BGP路由表
+   - show ip bgp regexp _65002_      查看特定AS路由
+   - show ip bgp community           查看团体属性
+   - show ip bgp flap-statistics     查看路由震荡
+   - debug ip bgp updates            调试路由更新
+   - debug ip bgp events             调试BGP事件
+
+四、VLAN与交换命令
+
+   - show vlan brief                 查看VLAN信息
+   - show vlan id 100                查看特定VLAN
+   - show interface trunk            查看Trunk接口
+   - show interface switchport       查看接口交换属性
+   - show mac address-table          查看MAC地址表
+   - show mac address-table dynamic  查看动态MAC
+   - show mac address-table address xxxx.xxxx.xxxx  查找MAC所在端口
+   - show spanning-tree              查看STP状态
+   - show spanning-tree vlan 100     查看特定VLAN的STP
+   - show spanning-tree summary      查看STP汇总
+   - show etherchannel summary       查看链路聚合
+   - show port-security              查看端口安全
+   - show ip dhcp binding            查看DHCP分配
+   - show ip dhcp pool               查看DHCP池
+
+五、安全与ACL命令
+
+   - show access-lists               查看ACL
+   - show ip access-lists            查看IP ACL
+   - show ip interface Gi0/1 | include access-group  查看接口ACL
+   - show logging | include ACL      查看ACL日志
+
+六、NAT命令
+
+   - show ip nat translations        查看NAT转换表
+   - show ip nat statistics          查看NAT统计
+   - clear ip nat translation *      清除NAT转换表
+
+七、排障组合命令
+
+1. 快速查看设备健康
+   show processes cpu | include CPU
+   show processes memory | include Processor
+   show environment | include Temperature|Power|Fan
+   show logging | include ERROR|CRITICAL|ALERT | tail 20
+
+2. 快速排查接口问题
+   show ip interface brief | include down
+   show interface Gi0/1 | include rate|error|CRC|collision
+   show interface Gi0/1 | include input|output | include error
+
+3. 快速排查路由问题
+   show ip route x.x.x.x            查看特定路由
+   show ip ospf neighbor | include FULL|INIT|EXSTART  邻居异常
+   show ip bgp summary | include Idle|Active|Connect  BGP异常
+
+4. 快速排查交换问题
+   show spanning-tree vlan 100 | include root|bridge|port
+   show mac address-table dynamic | count  MAC数量
+   show interface trunk | include allowed|native
+
+八、华为设备对应命令
+
+   Cisco                           华为
+   show                            display
+   show running-config             display current-configuration
+   show ip interface brief         display ip interface brief
+   show ip route                   display ip routing-table
+   show ip ospf neighbor           display ospf peer
+   show ip bgp summary             display bgp peer
+   show vlan brief                 display vlan
+   show mac address-table          display mac-address
+   show spanning-tree              display stp
+   show logging                    display logbuffer
+   write memory                    save
+   configure terminal              system-view
+   no                              undo
+   ping                            ping
+   traceroute                      tracert
